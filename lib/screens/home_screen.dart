@@ -1,132 +1,144 @@
 import 'package:flutter/material.dart';
+import '../data/mock_data.dart';
+import '../models/product.dart';
+import 'detail_screen.dart';
+import 'shopping_list_screen.dart';
 
-class HomeScreen extends StatelessWidget {
+class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  final TextEditingController _searchController = TextEditingController();
+  List<Product> _filteredProducts = [];
+  final List<Product> _shoppingList = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _filteredProducts = mockProducts;
+  }
+
+  void _filterProducts(String query) {
+    if (query.isEmpty) {
+      setState(() {
+        _filteredProducts = mockProducts;
+      });
+    } else {
+      setState(() {
+        _filteredProducts = mockProducts
+            .where((p) => p.name.toLowerCase().contains(query.toLowerCase()))
+            .toList();
+      });
+    }
+  }
+
+  void _toggleShoppingList(Product product) {
+    setState(() {
+      if (_shoppingList.contains(product)) {
+        _shoppingList.remove(product);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('${product.name} removed from list'), duration: const Duration(seconds: 1)),
+        );
+      } else {
+        _shoppingList.add(product);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('${product.name} added to list'), duration: const Duration(seconds: 1)),
+        );
+      }
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.grey[50],
       appBar: AppBar(
-        title: const Text('Dashboard', style: TextStyle(fontWeight: FontWeight.bold)),
-        backgroundColor: Colors.white,
-        elevation: 0,
-        centerTitle: false,
-        scrolledUnderElevation: 0,
-      ),
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(16.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Farm Overview',
-                style: TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.black87,
+        title: const Text('Find Products', style: TextStyle(fontWeight: FontWeight.bold)),
+        backgroundColor: Theme.of(context).colorScheme.inversePrimary,
+        actions: [
+          IconButton(
+            icon: Badge(
+              label: Text(_shoppingList.length.toString()),
+              isLabelVisible: _shoppingList.isNotEmpty,
+              child: const Icon(Icons.shopping_cart),
+            ),
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => ShoppingListScreen(
+                    shoppingList: _shoppingList,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 20),
-              Expanded(
-                child: GridView.count(
-                  crossAxisCount: 2,
-                  crossAxisSpacing: 16,
-                  mainAxisSpacing: 16,
-                  childAspectRatio: 1.1,
-                  children: [
-                    _buildDashboardCard(
-                      context,
-                      title: 'Temperature',
-                      value: '24°C',
-                      icon: Icons.thermostat,
-                      color: Colors.orange,
-                    ),
-                    _buildDashboardCard(
-                      context,
-                      title: 'Humidity',
-                      value: '60%',
-                      icon: Icons.water_drop,
-                      color: Colors.blue,
-                    ),
-                    _buildDashboardCard(
-                      context,
-                      title: 'Soil Moisture',
-                      value: '45%',
-                      icon: Icons.grass,
-                      color: Colors.green,
-                    ),
-                    _buildDashboardCard(
-                      context,
-                      title: 'Pest Risk',
-                      value: 'Low',
-                      icon: Icons.bug_report,
-                      color: Colors.teal,
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildDashboardCard(
-    BuildContext context, {
-    required String title,
-    required String value,
-    required IconData icon,
-    required Color color,
-  }) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: color.withOpacity(0.1),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
+              ).then((_) => setState(() {})); // Update on return if they modify it
+            },
+          )
         ],
       ),
-      child: Padding(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: color.withOpacity(0.15),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(icon, color: color, size: 28),
-            ),
-            const Spacer(),
-            Text(
-              value,
-              style: const TextStyle(
-                fontSize: 28,
-                fontWeight: FontWeight.bold,
-                color: Colors.black87,
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(16.0),
+            child: TextField(
+              controller: _searchController,
+              onChanged: _filterProducts,
+              decoration: InputDecoration(
+                hintText: 'Search for milk, bread...',
+                prefixIcon: const Icon(Icons.search),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(30),
+                ),
+                filled: true,
+                fillColor: Colors.white,
+                contentPadding: const EdgeInsets.symmetric(vertical: 0, horizontal: 20),
               ),
             ),
-            const SizedBox(height: 4),
-            Text(
-              title,
-              style: TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w500,
-                color: Colors.grey[600],
-              ),
+          ),
+          Expanded(
+            child: ListView.builder(
+              itemCount: _filteredProducts.length,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              itemBuilder: (context, index) {
+                final product = _filteredProducts[index];
+                final inList = _shoppingList.contains(product);
+
+                return Card(
+                  elevation: 2,
+                  margin: const EdgeInsets.only(bottom: 12),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+                  child: ListTile(
+                    contentPadding: const EdgeInsets.all(12),
+                    leading: CircleAvatar(
+                      backgroundColor: Theme.of(context).primaryColor.withOpacity(0.1),
+                      child: Icon(product.icon, color: Theme.of(context).primaryColor),
+                    ),
+                    title: Text(product.name, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+                    subtitle: Text('Aisle ${product.aisle}', style: TextStyle(color: Colors.grey.shade700)),
+                    trailing: IconButton(
+                      icon: Icon(
+                        inList ? Icons.check_circle : Icons.add_circle_outline,
+                        color: inList ? Colors.green : Colors.grey,
+                        size: 28,
+                      ),
+                      onPressed: () => _toggleShoppingList(product),
+                    ),
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => DetailScreen(product: product),
+                        ),
+                      );
+                    },
+                  ),
+                );
+              },
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
